@@ -1,0 +1,32 @@
+package kz.amixady.boarbin.comment.web.dto;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Base64;
+
+public record CommentCursor(Instant createdAt, Long id) {
+
+    private static final String DELIMITER = ":";
+
+    public static String encode(Instant createdAt, Long id) {
+        String raw = createdAt.toEpochMilli() + DELIMITER + id;
+        return Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(raw.getBytes(StandardCharsets.UTF_8));
+    }
+
+    public static CommentCursor decode(String cursor) {
+        try {
+            byte[] decoded = Base64.getUrlDecoder().decode(cursor);
+            String[] parts = new String(decoded, StandardCharsets.UTF_8).split(DELIMITER, 2);
+            if (parts.length != 2) {
+                throw new IllegalArgumentException("Invalid comment cursor format");
+            }
+            Instant createdAt = Instant.ofEpochMilli(Long.parseLong(parts[0]));
+            Long id = Long.parseLong(parts[1]);
+            return new CommentCursor(createdAt, id);
+        } catch (RuntimeException ex) {
+            throw new IllegalArgumentException("Invalid comment cursor value: " + cursor, ex);
+        }
+    }
+}

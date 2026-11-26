@@ -1,0 +1,147 @@
+package kz.amixady.boarbin.note.service;
+
+import kz.amixady.boarbin.folder.port.FolderOwnershipPort;
+import kz.amixady.boarbin.note.domain.Note;
+import kz.amixady.boarbin.note.domain.exception.NoteAccessDeniedException;
+import kz.amixady.boarbin.note.domain.exception.NoteNotFoundException;
+import kz.amixady.boarbin.note.infrastructure.SlugGenerator;
+import kz.amixady.boarbin.note.mapper.NoteMapper;
+import kz.amixady.boarbin.note.repository.NoteRepository;
+import kz.amixady.boarbin.note.web.dto.AssignNoteFolderRequest;
+import kz.amixady.boarbin.note.web.dto.CreateNoteRequest;
+import kz.amixady.boarbin.note.web.dto.NoteResponse;
+import kz.amixady.boarbin.note.web.dto.UpdateNoteRequest;
+import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Instant;
+
+@Service
+@RequiredArgsConstructor
+public class NoteService {
+
+    private static final int MAX_RETRIES = 3;
+
+    private final NoteRepository repository;
+    private final NoteMapper mapper;
+    private final SlugGenerator slugGenerator;
+    private final NotePolicy policy;
+    private final FolderOwnershipPort folderOwnershipPort;
+    private final Clock clock;
+
+    public NoteResponse create(CreateNoteRequest request) {
+        return create(request, null);
+    }
+
+    public NoteResponse create(CreateNoteRequest request, Long authorId) {
+        validateFolderAssignment(request.folderId(), authorId);
+
+        Instant now = clock.instant();
+        Note note = saveWithRetry(request, authorId, now);
+        return mapper.toResponse(note);
+    }
+
+    @Transactional
+    public NoteResponse open(String slug) {
+        Instant now = clock.instant();
+        Note note = findBySlug(slug);
+        policy.assertAvailable(note, now);
+        note.decrementViews();
+        return mapper.toResponse(note);
+    }
+
+    @Transactional
+    public NoteResponse update(String slug, Long authorId, UpdateNoteRequest request) {
+        Instant now = clock.instant();
+        Note note = findBySlug(slug);
+        policy.assertCanEdit(note, authorId, now);
+        note.update(request.title(), request.content(), request.syntax(), now);
+        return mapper.toResponse(note);
+    }
+
+    @Transactional
+    public void archive(String slug, Long authorId) {
+        Instant now = clock.instant();
+        Note note = findBySlug(slug);
+        policy.assertCanArchive(note, authorId, now);
+        note.archive(now);
+    }
+
+    @Transactional
+    public void unarchive(String slug, Long authorId) {
+        Note note = findBySlug(slug);
+        policy.assertCanManage(note, authorId);
+        note.unarchive(clock.instant());
+    }
+
+    @Transactional
+    public void delete(String slug, Long authorId) {
+        Note note = findBySlug(slug);
+        policy.assertCanManage(note, authorId);
+        repository.delete(note);
+    }
+
+    @Transactional
+    public NoteResponse assignFolder(String slug, Long authorId, AssignNoteFolderRequest request) {
+
+        Note note = findBySlug(slug);
+        Instant now = clock.instant();
+
+        policy.assertCanEdit(note, authorId, now);
+        validateFolderAssignment(request.folderId(), authorId);
+
+        if (request.hasFolderId()) {
+            note.assignFolder(request.folderId(), now);
+        } else {
+            note.removeFromFolder(now);
+        }
+        return mapper.toResponse(note);
+    }
+
+    private void validateFolderAssignment(Long folderId, Long authorId) {
+        if (folderId == null) {
+            return;
+        }
+        if (authorId == null) {
+            throw NoteAccessDeniedException.anonymousFolderAssignment();
+        }
+        folderOwnershipPort.assertFolderOwnedByUser(folderId, authorId);
+    }
+
+    private Note saveWithRetry(CreateNoteRequest request, Long authorId, Instant now) {
+        DataIntegrityViolationException lastException = null;
+
+        for (int attempt = 0; attempt < MAX_RETRIES; attempt++) {
+            Note note = Note.create(
+                    slugGenerator.generate(),
+                    authorId,
+                    request.title(),
+                    request.content(),
+                    request.syntax(),
+                    request.folderId(),
+                    request.ttlSeconds(),
+                    request.maxViews(),
+                    request.burnAfterRead(),
+                    now
+            );
+            try {
+                return repository.saveAndFlush(note);
+            } catch (DataIntegrityViolationException ex) {
+                lastException = ex;
+            }
+        }
+
+        throw new IllegalStateException(
+                "Failed to generate unique slug after " + MAX_RETRIES + " attempts",
+                lastException
+        );
+    }
+
+    private Note findBySlug(String slug) {
+        return repository.findBySlug(slug)
+                .orElseThrow(() -> new NoteNotFoundException(slug));
+    }
+}

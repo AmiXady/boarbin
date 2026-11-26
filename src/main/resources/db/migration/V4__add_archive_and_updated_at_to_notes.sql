@@ -1,0 +1,3 @@
+ALTER TABLE notes
+    ADD COLUMN updated_at  TIMESTAMPTZ,
+    ADD COLUMN archived_at TIMESTAMPTZ;
