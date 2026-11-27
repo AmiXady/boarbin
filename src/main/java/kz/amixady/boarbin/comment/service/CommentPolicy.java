@@ -2,7 +2,7 @@ package kz.amixady.boarbin.comment.service;
 
 import kz.amixady.boarbin.comment.domain.Comment;
 import kz.amixady.boarbin.comment.domain.exception.CommentAccessDeniedException;
-import kz.amixady.boarbin.common.security.AuthenticatedUser;
+import kz.amixady.boarbin.security.AuthenticatedUser;
 import org.springframework.stereotype.Component;
 
 @Component

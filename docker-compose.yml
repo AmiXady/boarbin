@@ -11,10 +11,26 @@ services:
     volumes:
       - boarbin_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U boarbin -d boarbin"]
+      test: [ "CMD-SHELL", "pg_isready -U boarbin -d boarbin" ]
       interval: 5s
       timeout: 5s
       retries: 5
 
+  redis:
+    image: redis:7.4-alpine
+    container_name: boarbin-redis
+    ports:
+      - "127.0.0.1:6379:6379"
+    command: [ "redis-server", "--appendonly", "yes" ]
+    volumes:
+      - boarbin_redisdata:/data
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+
 volumes:
   boarbin_pgdata:
+  boarbin_redisdata:

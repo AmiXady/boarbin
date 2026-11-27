@@ -1,8 +1,8 @@
 package kz.amixady.boarbin.note.web;
 
 import jakarta.validation.Valid;
-import kz.amixady.boarbin.common.security.AuthenticatedUser;
-import kz.amixady.boarbin.common.security.CurrentUser;
+import kz.amixady.boarbin.security.AuthenticatedUser;
+import kz.amixady.boarbin.security.CurrentUser;
 import kz.amixady.boarbin.common.web.CursorResponse;
 import kz.amixady.boarbin.note.service.NoteQueryService;
 import kz.amixady.boarbin.note.service.NoteService;
@@ -61,7 +61,7 @@ public class AuthorNoteController {
             @PathVariable String slug,
             @CurrentUser AuthenticatedUser user
     ) {
-        noteService.delete(slug, user.id());
+        noteService.delete(slug, user);
     }
 
     @PatchMapping("/{slug}/folder")

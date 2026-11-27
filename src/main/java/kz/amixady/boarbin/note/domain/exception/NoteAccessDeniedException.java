@@ -2,15 +2,25 @@ package kz.amixady.boarbin.note.domain.exception;
 
 public class NoteAccessDeniedException extends RuntimeException {
 
-    public NoteAccessDeniedException(String slug) {
-        super("Access denied to note: " + slug);
-    }
-
-    private NoteAccessDeniedException(String message, boolean raw) {
+    private NoteAccessDeniedException(String message) {
         super(message);
     }
 
+    public static NoteAccessDeniedException forNote(String slug) {
+        return new NoteAccessDeniedException(
+                "Access denied to note: " + slug
+        );
+    }
+
     public static NoteAccessDeniedException anonymousFolderAssignment() {
-        return new NoteAccessDeniedException("Anonymous note cannot be assigned to a folder", true);
+        return new NoteAccessDeniedException(
+                "Anonymous note cannot be assigned to a folder"
+        );
+    }
+
+    public static NoteAccessDeniedException anonymousTagAssignment() {
+        return new NoteAccessDeniedException(
+                "Anonymous note cannot have tags"
+        );
     }
 }

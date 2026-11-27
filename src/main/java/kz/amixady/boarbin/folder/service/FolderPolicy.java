@@ -1,6 +1,6 @@
 package kz.amixady.boarbin.folder.service;
 
-import kz.amixady.boarbin.common.security.AuthenticatedUser;
+import kz.amixady.boarbin.security.AuthenticatedUser;
 import kz.amixady.boarbin.folder.domain.Folder;
 import kz.amixady.boarbin.folder.domain.exception.FolderAccessDeniedException;
 import org.springframework.stereotype.Component;

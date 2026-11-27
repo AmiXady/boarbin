@@ -1,5 +1,7 @@
-package kz.amixady.boarbin.note.web.handler;
+package kz.amixady.boarbin.note.web;
 
+import kz.amixady.boarbin.folder.domain.exception.InvalidFolderException;
+import kz.amixady.boarbin.note.domain.exception.InvalidNoteException;
 import kz.amixady.boarbin.note.domain.exception.NoteAccessDeniedException;
 import kz.amixady.boarbin.note.domain.exception.NoteNotFoundException;
 import org.springframework.core.Ordered;
@@ -29,6 +31,20 @@ public class NoteExceptionHandler {
     public ProblemDetail handleAccessDenied(NoteAccessDeniedException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
         problem.setTitle("Forbidden");
+        return problem;
+    }
+
+    @ExceptionHandler(InvalidNoteException.class)
+    public ProblemDetail handleInvalidNote(InvalidNoteException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+        problem.setTitle("Invalid Note");
+        return problem;
+    }
+
+    @ExceptionHandler(InvalidFolderException.class)
+    public ProblemDetail handleInvalidFolder(InvalidFolderException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+        problem.setTitle("Invalid Folder");
         return problem;
     }
 }

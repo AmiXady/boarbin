@@ -1,8 +1,8 @@
 package kz.amixady.boarbin.note.web;
 
 import jakarta.validation.Valid;
-import kz.amixady.boarbin.common.security.AuthenticatedUser;
-import kz.amixady.boarbin.common.security.CurrentUser;
+import kz.amixady.boarbin.security.AuthenticatedUser;
+import kz.amixady.boarbin.security.CurrentUser;
 import kz.amixady.boarbin.note.service.NoteService;
 import kz.amixady.boarbin.note.web.dto.CreateNoteRequest;
 import kz.amixady.boarbin.note.web.dto.NoteResponse;

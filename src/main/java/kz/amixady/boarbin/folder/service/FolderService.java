@@ -1,6 +1,7 @@
 package kz.amixady.boarbin.folder.service;
 
-import kz.amixady.boarbin.common.security.AuthenticatedUser;
+import kz.amixady.boarbin.folder.domain.FolderName;
+import kz.amixady.boarbin.security.AuthenticatedUser;
 import kz.amixady.boarbin.folder.domain.Folder;
 import kz.amixady.boarbin.folder.domain.exception.DuplicateFolderNameException;
 import kz.amixady.boarbin.folder.domain.exception.FolderLimitExceededException;
@@ -33,37 +34,37 @@ public class FolderService {
 
     @Transactional
     public FolderResponse create(Long userId, CreateFolderRequest request) {
-        String normalizedName = normalizeName(request.name());
+        FolderName folderName = new FolderName(request.name());
 
         if (repository.countByUserId(userId) >= MAX_FOLDERS_PER_USER) {
             throw new FolderLimitExceededException(MAX_FOLDERS_PER_USER);
         }
 
-        if (repository.existsByUserIdAndName(userId, normalizedName)) {
-            throw new DuplicateFolderNameException(normalizedName);
+        if (repository.existsByUserIdAndName(userId, folderName)) {
+            throw new DuplicateFolderNameException(folderName);
         }
 
         Instant now = clock.instant();
-        Folder folder = Folder.create(userId, normalizedName, now);
+        Folder folder = Folder.create(userId, folderName, now);
         return mapper.toResponse(repository.save(folder));
     }
 
     @Transactional
     public FolderResponse rename(Long id, Long userId, RenameFolderRequest request) {
-        String normalizedName = normalizeName(request.name());
+        FolderName name = new FolderName(request.name());
 
         Folder folder = getFolder(id);
         policy.assertCanRename(folder, userId);
 
-        if (folder.sameName(normalizedName)) {
+        if (folder.hasName(name)) {
             return mapper.toResponse(folder);
         }
 
-        if (repository.existsByUserIdAndName(userId, normalizedName)) {
-            throw new DuplicateFolderNameException(normalizedName);
+        if (repository.existsByUserIdAndName(userId, name)) {
+            throw new DuplicateFolderNameException(name);
         }
 
-        folder.rename(normalizedName, clock.instant());
+        folder.rename(name, clock.instant());
         return mapper.toResponse(folder);
     }
 
@@ -80,19 +81,6 @@ public class FolderService {
 
         noteFolderPort.detachFolder(id);
         repository.delete(folder);
-    }
-
-    private static String normalizeName(String rawName) {
-        if (rawName == null || rawName.isBlank()) {
-            throw new IllegalArgumentException("Folder name must not be blank");
-        }
-        String normalized = rawName.strip();
-        if (normalized.length() > Folder.MAX_NAME_LENGTH) {
-            throw new IllegalArgumentException(
-                    "Folder name must not exceed " + Folder.MAX_NAME_LENGTH + " characters"
-            );
-        }
-        return normalized;
     }
 
     private Folder getFolder(Long id) {

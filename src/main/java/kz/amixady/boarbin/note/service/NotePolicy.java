@@ -1,5 +1,6 @@
 package kz.amixady.boarbin.note.service;
 
+import kz.amixady.boarbin.security.AuthenticatedUser;
 import kz.amixady.boarbin.note.domain.Note;
 import kz.amixady.boarbin.note.domain.exception.NoteAccessDeniedException;
 import kz.amixady.boarbin.note.domain.exception.NoteNotFoundException;
@@ -20,8 +21,30 @@ public class NotePolicy {
         assertOwner(note, authorId);
     }
 
-    public void assertCanManage(Note note, Long authorId) {
+    public void assertCanCreateAnonymous(Long folderId, boolean hasTags) {
+        if (folderId != null) {
+            throw NoteAccessDeniedException.anonymousFolderAssignment();
+        }
+
+        if (hasTags) {
+            throw NoteAccessDeniedException.anonymousTagAssignment();
+        }
+    }
+
+    public void assertCanUnarchive(Note note, Long authorId) {
         assertOwner(note, authorId);
+    }
+
+    public void assertCanDelete(Note note, AuthenticatedUser user) {
+        if (user == null) {
+            throw NoteAccessDeniedException.forNote(note.getSlug());
+        }
+
+        if (user.isAdmin()) {
+            return;
+        }
+
+        assertOwner(note, user.id());
     }
 
     public void assertAvailable(Note note, Instant now) {
@@ -30,9 +53,9 @@ public class NotePolicy {
         }
     }
 
-    public void assertOwner(Note note, Long authorId) {
+    private void assertOwner(Note note, Long authorId) {
         if (!note.isOwnedBy(authorId)) {
-            throw new NoteAccessDeniedException(note.getSlug());
+            throw NoteAccessDeniedException.forNote(note.getSlug());
         }
     }
 }

@@ -1,12 +1,15 @@
 package kz.amixady.boarbin.note.domain;
 
 import jakarta.persistence.*;
+import kz.amixady.boarbin.note.domain.exception.InvalidNoteException;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Entity
 @Table(name = "notes")
@@ -14,6 +17,8 @@ import java.time.Instant;
 @Setter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Note {
+
+    public static final int MAX_TAGS = 10;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -37,6 +42,16 @@ public class Note {
     @Column(name = "folder_id")
     private Long folderId;
 
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(
+            name = "note_tags",
+            joinColumns = @JoinColumn(name = "note_id")
+    )
+    @Column(name = "tag", nullable = false, length = NoteTag.MAX_LENGTH)
+    private Set<NoteTag> tags = new HashSet<>();
+
     @Column(name = "views_left")
     private Integer viewsLeft;
 
@@ -59,6 +74,7 @@ public class Note {
             String content,
             String syntax,
             Long folderId,
+            Set<NoteTag> tags,
             Integer viewsLeft,
             Instant expiresAt,
             Instant createdAt
@@ -69,65 +85,88 @@ public class Note {
         this.content = content;
         this.syntax = syntax;
         this.folderId = folderId;
+        this.tags = new HashSet<>(tags);
         this.viewsLeft = viewsLeft;
         this.expiresAt = expiresAt;
         this.createdAt = createdAt;
     }
 
-    public static Note create(
+    // -- FACTORY METHODS --
+
+    public static Note createAnonymous(
+            String slug,
+            String title,
+            String content,
+            String syntax,
+            Long ttlSeconds,
+            Integer maxViews,
+            Boolean burnAfterRead,
+            Instant now
+    ) {
+        return create(slug, null, title, content, syntax, null, List.of(),
+                ttlSeconds, maxViews, burnAfterRead, now);
+    }
+
+    public static Note createAuthored(
             String slug,
             Long authorId,
             String title,
             String content,
             String syntax,
             Long folderId,
+            List<String> tags,
+            Long ttlSeconds,
+            Integer maxViews,
+            Boolean burnAfterRead,
+            Instant now
+    ) {
+        Objects.requireNonNull(authorId, "Author ID must not be null");
+        return create(slug, authorId, title, content, syntax, folderId, tags,
+                ttlSeconds, maxViews, burnAfterRead, now);
+    }
+
+    private static Note create(
+            String slug,
+            Long authorId,
+            String title,
+            String content,
+            String syntax,
+            Long folderId,
+            List<String> tags,
             Long ttlSeconds,
             Integer maxViews,
             Boolean burnAfterRead,
             Instant now
     ) {
         Integer resolvedViews = Boolean.TRUE.equals(burnAfterRead)
-                ? Integer.valueOf(1)
-                : maxViews;
+                ? Integer.valueOf(1) : maxViews;
 
         Instant resolvedExpiresAt = (ttlSeconds != null && ttlSeconds > 0)
-                ? now.plusSeconds(ttlSeconds)
-                : null;
+                ? now.plusSeconds(ttlSeconds) : null;
 
         String resolvedSyntax = (syntax == null || syntax.isBlank())
-                ? "plaintext"
-                : syntax;
+                ? "plaintext" : syntax;
 
-        return new Note(
-                slug,
-                authorId,
-                title,
-                content,
-                resolvedSyntax,
-                folderId,
-                resolvedViews,
-                resolvedExpiresAt,
-                now
-        );
+        return new Note(slug, authorId, title, content, resolvedSyntax, folderId,
+                resolveTags(tags), resolvedViews, resolvedExpiresAt, now);
     }
 
-
     // -- CHECKERS --
+
     public boolean isExpired(Instant now) {
         return expiresAt != null && !expiresAt.isAfter(now);
     }
 
     public boolean hasNoViewLimit() {
-        return this.viewsLeft == null;
+        return viewsLeft == null;
     }
-
 
     public boolean hasViewsLeft() {
         return hasNoViewLimit() || viewsLeft > 0;
     }
 
     public boolean isOwnedBy(Long userId) {
-        return userId != null && userId.equals(this.authorId);
+        return userId != null && userId.equals(authorId);
     }
 
     public boolean isArchived() {
@@ -138,23 +177,31 @@ public class Note {
         return !isArchived() && !isExpired(now) && hasViewsLeft();
     }
 
+    public Set<NoteTag> getTags() {
+        return Set.copyOf(tags);
+    }
 
     // -- COMMANDS --
+
     public void decrementViews() {
         if (viewsLeft != null && viewsLeft > 0) {
-            this.viewsLeft--;
+            viewsLeft--;
         }
     }
 
-    public void update(String title, String content, String syntax, Instant now) {
+    public void update(String title, String content, String syntax, List<String> tags, Instant now) {
+        Set<NoteTag> resolvedTags = resolveTags(tags);
+
         this.title = title;
         this.content = content;
         this.syntax = syntax;
+        this.tags.clear();
+        this.tags.addAll(resolvedTags);
         this.updatedAt = now;
     }
 
     public void archive(Instant now) {
-        if (this.archivedAt == null) {
+        if (!isArchived()) {
             this.archivedAt = now;
             this.updatedAt = now;
         }
@@ -175,5 +222,19 @@ public class Note {
     public void removeFromFolder(Instant now) {
         this.folderId = null;
         this.updatedAt = now;
+    }
+
+    // -- HELPERS --
+
+    private static Set<NoteTag> resolveTags(List<String> tags) {
+        if (tags == null || tags.isEmpty()) {
+            return Set.of();
+        }
+        if (tags.size() > MAX_TAGS) {
+            throw InvalidNoteException.tooManyTags(MAX_TAGS);
+        }
+        return tags.stream()
+                .map(NoteTag::new)
+                .collect(Collectors.toSet());
     }
 }

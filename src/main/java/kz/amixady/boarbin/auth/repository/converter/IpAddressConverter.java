@@ -1,4 +1,4 @@
-package kz.amixady.boarbin.auth.repository;
+package kz.amixady.boarbin.auth.repository.converter;
 
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;

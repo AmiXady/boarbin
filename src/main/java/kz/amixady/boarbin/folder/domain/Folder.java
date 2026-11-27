@@ -28,8 +28,8 @@ public class Folder {
     @Column(name = "user_id", nullable = false, updatable = false)
     private Long userId;
 
-    @Column(nullable = false, length = MAX_NAME_LENGTH)
-    private String name;
+    @Column(nullable = false, length = FolderName.MAX_LENGTH)
+    private FolderName name;
 
     @Column(name = "updated_at")
     private Instant updatedAt;
@@ -37,26 +37,26 @@ public class Folder {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    private Folder(Long userId, String name, Instant createdAt) {
+    private Folder(Long userId, FolderName name, Instant createdAt) {
         this.userId = Objects.requireNonNull(userId, "userId must not be null");
         this.name = Objects.requireNonNull(name, "name must not be null");
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt must not be null");
     }
 
-    public static Folder create(Long userId, String normalizedName, Instant createdAt) {
-        return new Folder(userId, normalizedName, createdAt);
+    public static Folder create(Long userId, FolderName name, Instant createdAt) {
+        return new Folder(userId, name, createdAt);
     }
 
     public boolean isOwnedBy(Long targetUserId) {
         return targetUserId != null && targetUserId.equals(this.userId);
     }
 
-    public void rename(String normalizedName, Instant now) {
+    public void rename(FolderName name, Instant now) {
         this.updatedAt = now;
-        this.name = Objects.requireNonNull(normalizedName, "name must not be null");
+        this.name = Objects.requireNonNull(name, "name must not be null");
     }
 
-    public boolean sameName(String newName){
-        return this.name.equals(newName);
+    public boolean hasName(FolderName name) {
+        return this.name.equals(name);
     }
 }

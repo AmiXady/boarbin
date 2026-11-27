@@ -9,7 +9,7 @@ import kz.amixady.boarbin.comment.web.dto.CommentCursor;
 import kz.amixady.boarbin.comment.web.dto.CommentListRequest;
 import kz.amixady.boarbin.comment.web.dto.CommentResponse;
 import kz.amixady.boarbin.comment.web.dto.CreateCommentRequest;
-import kz.amixady.boarbin.common.security.AuthenticatedUser;
+import kz.amixady.boarbin.security.AuthenticatedUser;
 import kz.amixady.boarbin.common.web.CursorResponse;
 import kz.amixady.boarbin.note.port.NoteCommentPort;
 import kz.amixady.boarbin.note.port.NoteCommentPort.NoteRef;

@@ -1,4 +1,4 @@
-package kz.amixady.boarbin.common.security;
+package kz.amixady.boarbin.security;
 
 import kz.amixady.boarbin.user.domain.Role;
 

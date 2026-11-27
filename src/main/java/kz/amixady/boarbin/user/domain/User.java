@@ -15,11 +15,11 @@ import lombok.Setter;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Instant;
+import java.util.Objects;
 
 @Entity
 @Table(name = "users")
 @Getter
-@Setter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class User {
 
@@ -64,8 +64,8 @@ public class User {
         return encoder.matches(rawPassword, passwordHash);
     }
 
-    public void promoteToAdmin() {
-        this.role = Role.ADMIN;
+    public void changeRole(Role newRole) {
+        this.role = Objects.requireNonNull(newRole);
     }
 
     public boolean isAdmin() {

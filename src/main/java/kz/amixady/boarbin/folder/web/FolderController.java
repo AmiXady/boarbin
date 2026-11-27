@@ -1,8 +1,8 @@
 package kz.amixady.boarbin.folder.web;
 
 import jakarta.validation.Valid;
-import kz.amixady.boarbin.common.security.AuthenticatedUser;
-import kz.amixady.boarbin.common.security.CurrentUser;
+import kz.amixady.boarbin.security.AuthenticatedUser;
+import kz.amixady.boarbin.security.CurrentUser;
 import kz.amixady.boarbin.folder.service.FolderService;
 import kz.amixady.boarbin.folder.web.dto.CreateFolderRequest;
 import kz.amixady.boarbin.folder.web.dto.FolderResponse;

@@ -15,7 +15,7 @@ public class FolderMapper {
         }
         return new FolderResponse(
                 folder.getId(),
-                folder.getName(),
+                folder.getName().value(),
                 folder.getCreatedAt()
         );
     }

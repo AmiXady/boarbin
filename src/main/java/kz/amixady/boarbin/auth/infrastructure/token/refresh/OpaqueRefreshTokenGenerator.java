@@ -1,6 +1,8 @@
 package kz.amixady.boarbin.auth.infrastructure.token.refresh;
 
-import kz.amixady.boarbin.auth.infrastructure.RefreshTokenGenerator;
+import kz.amixady.boarbin.auth.domain.RawRefreshToken;
+import kz.amixady.boarbin.auth.port.RefreshTokenGenerator;
+import kz.amixady.boarbin.auth.port.model.GeneratedRefreshToken;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
@@ -9,35 +11,39 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Objects;
 
 @Component
 public class OpaqueRefreshTokenGenerator implements RefreshTokenGenerator {
+
     private static final int TOKEN_BYTE_LENGTH = 32;
-    private static final Base64.Encoder BASE64_URL_ENCODER = Base64.getUrlEncoder().withoutPadding();
+    private static final String HASH_ALGORITHM = "SHA-256";
+    private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();
+    private static final HexFormat HEX_FORMAT = HexFormat.of();
+
     private final SecureRandom secureRandom = new SecureRandom();
 
     @Override
     public GeneratedRefreshToken generate() {
-        byte[] randomBytes = new byte[TOKEN_BYTE_LENGTH];
-        secureRandom.nextBytes(randomBytes);
+        byte[] bytes = new byte[TOKEN_BYTE_LENGTH];
+        secureRandom.nextBytes(bytes);
 
-        String rawToken = BASE64_URL_ENCODER.encodeToString(randomBytes);
-        String tokenHash = hash(rawToken);
+        var rawToken = new RawRefreshToken(ENCODER.encodeToString(bytes));
 
-        return new GeneratedRefreshToken(rawToken, tokenHash);
+        return new GeneratedRefreshToken(rawToken, hash(rawToken));
     }
 
     @Override
-    public String hash(String rawToken) {
-        if (rawToken == null || rawToken.isBlank()) {
-            throw new IllegalArgumentException("Refresh token must not be blank");
-        }
+    public String hash(RawRefreshToken rawToken) {
+        Objects.requireNonNull(rawToken, "Refresh token must not be null");
+
         try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hashBytes = digest.digest(rawToken.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hashBytes);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 algorithm not available", e);
+            var digest = MessageDigest.getInstance(HASH_ALGORITHM);
+            return HEX_FORMAT.formatHex(
+                    digest.digest(rawToken.value().getBytes(StandardCharsets.UTF_8))
+            );
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 algorithm not available", ex);
         }
     }
 }

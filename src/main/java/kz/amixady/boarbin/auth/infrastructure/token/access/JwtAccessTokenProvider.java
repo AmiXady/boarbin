@@ -1,11 +1,12 @@
-package kz.amixady.boarbin.auth.infrastructure.token.jwt;
+package kz.amixady.boarbin.auth.infrastructure.token.access;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-import kz.amixady.boarbin.auth.infrastructure.AccessTokenProvider;
 import kz.amixady.boarbin.auth.infrastructure.token.JwtProperties;
+import kz.amixady.boarbin.auth.port.AccessTokenProvider;
+import kz.amixady.boarbin.auth.port.model.AccessTokenClaims;
 import kz.amixady.boarbin.user.domain.Role;
 import kz.amixady.boarbin.user.domain.User;
 import org.springframework.stereotype.Component;
@@ -20,6 +21,7 @@ import java.util.Date;
 public class JwtAccessTokenProvider implements AccessTokenProvider {
     private static final String CLAIM_EMAIL = "email";
     private static final String CLAIM_ROLE = "role";
+    private static final String CLAIM_SESSION_ID = "sid";
 
     private final SecretKey signingKey;
     private final JwtProperties properties;
@@ -36,7 +38,7 @@ public class JwtAccessTokenProvider implements AccessTokenProvider {
     }
 
     @Override
-    public String generate(User user) {
+    public String generate(User user, Long sessionId) {
         Instant now = clock.instant();
         Instant expiresAt = now.plus(properties.accessTokenTtl());
 
@@ -44,6 +46,7 @@ public class JwtAccessTokenProvider implements AccessTokenProvider {
                 .subject(String.valueOf(user.getId()))
                 .claim(CLAIM_EMAIL, user.getEmail().value())
                 .claim(CLAIM_ROLE, user.getRole().name())
+                .claim(CLAIM_SESSION_ID, sessionId)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiresAt))
                 .signWith(signingKey)
@@ -63,12 +66,13 @@ public class JwtAccessTokenProvider implements AccessTokenProvider {
             Long userId = Long.valueOf(claims.getSubject());
             String email = claims.get(CLAIM_EMAIL, String.class);
             String roleRaw = claims.get(CLAIM_ROLE, String.class);
+            Long sessionId = claims.get(CLAIM_SESSION_ID, Long.class);
 
             if (email == null || roleRaw == null) {
                 throw new JwtException("Missing required claims in access token");
             }
 
-            return new AccessTokenClaims(userId, email, Role.valueOf(roleRaw));
+            return new AccessTokenClaims(userId, sessionId, email, Role.valueOf(roleRaw));
         } catch (IllegalArgumentException e) {
             throw new JwtException("Malformed claims in access token", e);
         }

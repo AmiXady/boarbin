@@ -1,9 +1,6 @@
 package kz.amixady.boarbin.folder.web;
 
-import kz.amixady.boarbin.folder.domain.exception.DuplicateFolderNameException;
-import kz.amixady.boarbin.folder.domain.exception.FolderAccessDeniedException;
-import kz.amixady.boarbin.folder.domain.exception.FolderLimitExceededException;
-import kz.amixady.boarbin.folder.domain.exception.FolderNotFoundException;
+import kz.amixady.boarbin.folder.domain.exception.*;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
@@ -40,6 +37,13 @@ public class FolderExceptionHandler {
     public ProblemDetail handleLimitExceeded(FolderLimitExceededException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
         problem.setTitle("Bad Request");
+        return problem;
+    }
+
+    @ExceptionHandler(InvalidFolderException.class)
+    public ProblemDetail handleInvalidFolder(InvalidFolderException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+        problem.setTitle("Invalid Folder");
         return problem;
     }
 }

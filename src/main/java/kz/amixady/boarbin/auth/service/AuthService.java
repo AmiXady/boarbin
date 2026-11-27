@@ -1,13 +1,15 @@
 package kz.amixady.boarbin.auth.service;
 
 import kz.amixady.boarbin.auth.domain.IpAddress;
+import kz.amixady.boarbin.auth.domain.RawRefreshToken;
 import kz.amixady.boarbin.auth.domain.UserAgent;
 import kz.amixady.boarbin.auth.domain.UserSession;
 import kz.amixady.boarbin.auth.domain.exception.InvalidCredentialsException;
-import kz.amixady.boarbin.auth.infrastructure.AccessTokenProvider;
-import kz.amixady.boarbin.auth.infrastructure.RefreshTokenGenerator;
+import kz.amixady.boarbin.auth.port.AccessTokenProvider;
+import kz.amixady.boarbin.auth.port.RefreshTokenGenerator;
 import kz.amixady.boarbin.auth.infrastructure.token.JwtProperties;
-import kz.amixady.boarbin.auth.infrastructure.token.refresh.GeneratedRefreshToken;
+import kz.amixady.boarbin.auth.port.model.GeneratedRefreshToken;
+import kz.amixady.boarbin.auth.port.RevokedSessionStore;
 import kz.amixady.boarbin.auth.repository.UserSessionRepository;
 import kz.amixady.boarbin.auth.web.dto.LoginRequest;
 import kz.amixady.boarbin.auth.web.dto.RegisterRequest;
@@ -34,6 +36,7 @@ public class AuthService {
     private final AccessTokenProvider accessTokenProvider;
     private final RefreshTokenGenerator refreshTokenGenerator;
     private final JwtProperties jwtProperties;
+    private final RevokedSessionStore revokedSessionStore;
     private final Clock clock;
 
     @Transactional
@@ -62,11 +65,21 @@ public class AuthService {
     }
 
     @Transactional
-    public AuthTokens refresh(String rawRefreshToken) {
-        validateRefreshToken(rawRefreshToken);
+    public AuthTokens refresh(RawRefreshToken rawToken) {
         Instant now = clock.instant();
-        UserSession session = findActiveSession(rawRefreshToken, now);
+        UserSession session = findActiveSession(rawToken, now);
         return rotateSessionTokens(session, now);
+    }
+
+    @Transactional
+    public void logout(RawRefreshToken rawToken){
+        Instant now = clock.instant();
+        String tokenHash = refreshTokenGenerator.hash(rawToken);
+
+        sessionRepository.findByRefreshTokenHash(tokenHash)
+                .filter(session -> session.isActive(now))
+                .ifPresent(session -> revokeSession(session, now));
+
     }
 
     private User authenticate(LoginRequest request) {
@@ -85,13 +98,18 @@ public class AuthService {
     }
 
     private AuthTokens openNewSession(User user, String rawIp, String rawUserAgent, Instant now) {
-        String accessToken = accessTokenProvider.generate(user);
         GeneratedRefreshToken refreshToken = refreshTokenGenerator.generate();
 
         UserSession session = buildSession(user, refreshToken.tokenHash(), rawIp, rawUserAgent, now);
-        sessionRepository.save(session);
+        session = sessionRepository.save(session);
 
-        return new AuthTokens(accessToken, refreshToken.rawToken());
+        String accessToken = accessTokenProvider.generate(user, session.getId());
+        return new AuthTokens(accessToken, refreshToken.token());
+    }
+
+    private void revokeSession(UserSession session, Instant now) {
+        session.revoke(now);
+        revokedSessionStore.revoke(session.getId(), jwtProperties.accessTokenTtl());
     }
 
     private UserSession buildSession(
@@ -112,14 +130,8 @@ public class AuthService {
         );
     }
 
-    private void validateRefreshToken(String rawRefreshToken) {
-        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
-            throw new InvalidCredentialsException();
-        }
-    }
-
-    private UserSession findActiveSession(String rawRefreshToken, Instant now) {
-        String tokenHash = refreshTokenGenerator.hash(rawRefreshToken);
+    private UserSession findActiveSession(RawRefreshToken rawToken, Instant now) {
+        String tokenHash = refreshTokenGenerator.hash(rawToken);
         return sessionRepository.findByRefreshTokenHash(tokenHash)
                 .filter(session -> session.isActive(now))
                 .orElseThrow(InvalidCredentialsException::new);
@@ -130,8 +142,8 @@ public class AuthService {
         Instant newExpiresAt = now.plus(jwtProperties.refreshTokenTtl());
 
         session.rotate(newRefreshToken.tokenHash(), newExpiresAt, now);
-        String newAccessToken = accessTokenProvider.generate(session.getUser());
+        String newAccessToken = accessTokenProvider.generate(session.getUser(), session.getId());
 
-        return new AuthTokens(newAccessToken, newRefreshToken.rawToken());
+        return new AuthTokens(newAccessToken, newRefreshToken.token());
     }
 }

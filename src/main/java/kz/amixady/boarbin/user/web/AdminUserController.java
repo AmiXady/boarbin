@@ -1,16 +1,15 @@
 package kz.amixady.boarbin.user.web;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
-import kz.amixady.boarbin.common.security.AuthenticatedUser;
-import kz.amixady.boarbin.common.security.CurrentUser;
+import kz.amixady.boarbin.security.AuthenticatedUser;
+import kz.amixady.boarbin.security.CurrentUser;
 import kz.amixady.boarbin.user.service.AdminUserService;
+import kz.amixady.boarbin.user.web.dto.ChangeUserRoleRequest;
 import kz.amixady.boarbin.user.web.dto.UserResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/admin/users")
@@ -20,11 +19,16 @@ public class AdminUserController {
 
     private final AdminUserService adminUserService;
 
-    @PatchMapping("/{userId}/role/promote")
-    public UserResponse promoteToAdmin(
+    @PatchMapping("/{userId}/role")
+    public UserResponse changeRole(
             @PathVariable @Positive Long userId,
-            @CurrentUser AuthenticatedUser user
+            @Valid @RequestBody ChangeUserRoleRequest request,
+            @CurrentUser AuthenticatedUser actor
     ) {
-        return adminUserService.promoteToAdmin(userId, user);
+        return adminUserService.changeRole(
+                userId,
+                actor.id(),
+                request.role()
+        );
     }
 }

@@ -1,6 +1,6 @@
-package kz.amixady.boarbin.note.infrastructure.impl;
+package kz.amixady.boarbin.note.infrastructure;
 
-import kz.amixady.boarbin.note.infrastructure.SlugGenerator;
+import kz.amixady.boarbin.note.port.SlugGenerator;
 import org.springframework.stereotype.Component;
 
 import java.security.SecureRandom;
