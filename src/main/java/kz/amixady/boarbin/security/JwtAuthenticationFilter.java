@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import kz.amixady.boarbin.auth.port.AccessTokenProvider;
 import kz.amixady.boarbin.auth.port.RevokedSessionStore;
+import kz.amixady.boarbin.auth.port.exception.SessionStoreUnavailableException;
 import kz.amixady.boarbin.auth.port.model.AccessTokenClaims;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -38,8 +39,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         if (header != null && header.startsWith(BEARER_PREFIX)
                 && SecurityContextHolder.getContext().getAuthentication() == null) {
+
             String token = header.substring(BEARER_PREFIX.length()).strip();
-            authenticate(token);
+
+            try {
+                authenticate(token);
+            } catch (SessionStoreUnavailableException ex) {
+                SecurityContextHolder.clearContext();
+                response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+                return;
+            }
         }
 
         filterChain.doFilter(request, response);
@@ -54,16 +63,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
 
-            AuthenticatedUser principal = new AuthenticatedUser(
+            var principal = new AuthenticatedUser(
                     claims.userId(),
                     claims.email(),
                     claims.role()
             );
 
-            var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + claims.role().name()));
-            var authentication = new UsernamePasswordAuthenticationToken(principal, null, authorities);
+            var authorities = List.of(
+                    new SimpleGrantedAuthority("ROLE_" + claims.role().name())
+            );
+
+            var authentication = new UsernamePasswordAuthenticationToken(
+                    principal, null, authorities
+            );
+
             SecurityContextHolder.getContext().setAuthentication(authentication);
-        } catch (JwtException ex) {
+        } catch (JwtException | IllegalArgumentException ex) {
             SecurityContextHolder.clearContext();
         }
     }

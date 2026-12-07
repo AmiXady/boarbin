@@ -16,6 +16,23 @@ services:
       timeout: 5s
       retries: 5
 
+  postgres-replica:
+    image: postgres:16-alpine
+    container_name: boarbin-postgres-replica
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - boarbin_replica_pgdata:/var/lib/postgresql/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U boarbin -d boarbin" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+
   redis:
     image: redis:7.4-alpine
     container_name: boarbin-redis
@@ -31,6 +48,9 @@ services:
       retries: 5
 
 
+
 volumes:
   boarbin_pgdata:
   boarbin_redisdata:
+  boarbin_replica_pgdata:
+    external: true

@@ -72,12 +72,11 @@ public class AuthService {
     }
 
     @Transactional
-    public void logout(RawRefreshToken rawToken){
+    public void logout(RawRefreshToken rawToken) {
         Instant now = clock.instant();
         String tokenHash = refreshTokenGenerator.hash(rawToken);
 
         sessionRepository.findByRefreshTokenHash(tokenHash)
-                .filter(session -> session.isActive(now))
                 .ifPresent(session -> revokeSession(session, now));
 
     }
@@ -109,7 +108,8 @@ public class AuthService {
 
     private void revokeSession(UserSession session, Instant now) {
         session.revoke(now);
-        revokedSessionStore.revoke(session.getId(), jwtProperties.accessTokenTtl());
+        revokedSessionStore.revoke(session.getId(),
+                jwtProperties.accessTokenTtl().plusMinutes(5));
     }
 
     private UserSession buildSession(
