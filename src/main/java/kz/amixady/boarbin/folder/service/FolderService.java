@@ -1,5 +1,7 @@
 package kz.amixady.boarbin.folder.service;
 
+import kz.amixady.boarbin.common.lock.ResourceLock;
+import kz.amixady.boarbin.common.lock.ResourceLockType;
 import kz.amixady.boarbin.folder.domain.FolderName;
 import kz.amixady.boarbin.security.AuthenticatedUser;
 import kz.amixady.boarbin.folder.domain.Folder;
@@ -14,6 +16,7 @@ import kz.amixady.boarbin.folder.web.dto.RenameFolderRequest;
 import kz.amixady.boarbin.note.port.NoteFolderPort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -30,11 +33,14 @@ public class FolderService {
     private final FolderMapper mapper;
     private final FolderPolicy policy;
     private final NoteFolderPort noteFolderPort;
+    private final ResourceLock resourceLock;
     private final Clock clock;
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public FolderResponse create(Long userId, CreateFolderRequest request) {
         FolderName folderName = new FolderName(request.name());
+
+        resourceLock.lock(ResourceLockType.FOLDER, userId);
 
         if (repository.countByUserId(userId) >= MAX_FOLDERS_PER_USER) {
             throw new FolderLimitExceededException(MAX_FOLDERS_PER_USER);

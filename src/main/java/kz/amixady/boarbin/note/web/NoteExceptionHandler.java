@@ -3,11 +3,13 @@ package kz.amixady.boarbin.note.web;
 import kz.amixady.boarbin.folder.domain.exception.InvalidFolderException;
 import kz.amixady.boarbin.note.domain.exception.InvalidNoteException;
 import kz.amixady.boarbin.note.domain.exception.NoteAccessDeniedException;
+import kz.amixady.boarbin.note.domain.exception.NoteLimitExceededException;
 import kz.amixady.boarbin.note.domain.exception.NoteNotFoundException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -39,6 +41,20 @@ public class NoteExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
         problem.setTitle("Invalid Note");
         return problem;
+    }
+
+    @ExceptionHandler(NoteLimitExceededException.class)
+    public ResponseEntity<ProblemDetail> handleNoteLimitExceeded(
+            NoteLimitExceededException ex
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.CONFLICT,
+                ex.getMessage()
+        );
+
+        problem.setTitle("Note limit exceeded");
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
     }
 
     @ExceptionHandler(InvalidFolderException.class)

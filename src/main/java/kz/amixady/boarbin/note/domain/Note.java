@@ -182,13 +182,6 @@ public class Note {
     }
 
     // -- COMMANDS --
-
-    public void decrementViews() {
-        if (viewsLeft != null && viewsLeft > 0) {
-            viewsLeft--;
-        }
-    }
-
     public void update(String title, String content, String syntax, List<String> tags, Instant now) {
         Set<NoteTag> resolvedTags = resolveTags(tags);
 

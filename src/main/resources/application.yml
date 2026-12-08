@@ -40,3 +40,14 @@ security:
     secret: ${JWT_SECRET:super-secret-key-for-local-dev-must-be-at-least-32-bytes}
     access-token-ttl: 15m
     refresh-token-ttl: 7d
+
+
+app:
+  slug:
+    pool:
+      capacity: 500
+      low-watermark: 100
+      max-extra-attempts: 50
+      refill-interval: 5s
+      scheduler-enabled: true
+      initializer-enabled: true
