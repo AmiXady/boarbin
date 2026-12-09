@@ -27,8 +27,8 @@ public class Note {
     @Column(nullable = false, unique = true, length = 16)
     private String slug;
 
-    @Column(name = "author_id")
-    private Long authorId;
+    @Column(name = "user_id")
+    private Long userId;
 
     @Column(length = 255)
     private String title;
@@ -69,7 +69,7 @@ public class Note {
 
     private Note(
             String slug,
-            Long authorId,
+            Long userId,
             String title,
             String content,
             String syntax,
@@ -80,7 +80,7 @@ public class Note {
             Instant createdAt
     ) {
         this.slug = slug;
-        this.authorId = authorId;
+        this.userId = userId;
         this.title = title;
         this.content = content;
         this.syntax = syntax;
@@ -109,7 +109,7 @@ public class Note {
 
     public static Note createAuthored(
             String slug,
-            Long authorId,
+            Long userId,
             String title,
             String content,
             String syntax,
@@ -120,14 +120,15 @@ public class Note {
             Boolean burnAfterRead,
             Instant now
     ) {
-        Objects.requireNonNull(authorId, "Author ID must not be null");
-        return create(slug, authorId, title, content, syntax, folderId, tags,
+        Objects.requireNonNull(userId, "User ID must not be null");
+
+        return create(slug, userId, title, content, syntax, folderId, tags,
                 ttlSeconds, maxViews, burnAfterRead, now);
     }
 
     private static Note create(
             String slug,
-            Long authorId,
+            Long userId,
             String title,
             String content,
             String syntax,
@@ -147,7 +148,7 @@ public class Note {
         String resolvedSyntax = (syntax == null || syntax.isBlank())
                 ? "plaintext" : syntax;
 
-        return new Note(slug, authorId, title, content, resolvedSyntax, folderId,
+        return new Note(slug, userId, title, content, resolvedSyntax, folderId,
                 resolveTags(tags), resolvedViews, resolvedExpiresAt, now);
     }
 
@@ -166,7 +167,7 @@ public class Note {
     }
 
     public boolean isOwnedBy(Long userId) {
-        return userId != null && userId.equals(authorId);
+        return userId != null && userId.equals(this.userId);
     }
 
     public boolean isArchived() {
@@ -182,7 +183,14 @@ public class Note {
     }
 
     // -- COMMANDS --
-    public void update(String title, String content, String syntax, List<String> tags, Instant now) {
+
+    public void update(
+            String title,
+            String content,
+            String syntax,
+            List<String> tags,
+            Instant now
+    ) {
         Set<NoteTag> resolvedTags = resolveTags(tags);
 
         this.title = title;
@@ -223,9 +231,11 @@ public class Note {
         if (tags == null || tags.isEmpty()) {
             return Set.of();
         }
+
         if (tags.size() > MAX_TAGS) {
             throw InvalidNoteException.tooManyTags(MAX_TAGS);
         }
+
         return tags.stream()
                 .map(NoteTag::new)
                 .collect(Collectors.toSet());

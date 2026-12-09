@@ -1,7 +1,7 @@
 package kz.amixady.boarbin.folder.service;
 
-import kz.amixady.boarbin.common.lock.ResourceLock;
 import kz.amixady.boarbin.common.lock.ResourceLockType;
+import kz.amixady.boarbin.common.lock.anatation.ResourceLocked;
 import kz.amixady.boarbin.folder.domain.FolderName;
 import kz.amixady.boarbin.security.AuthenticatedUser;
 import kz.amixady.boarbin.folder.domain.Folder;
@@ -26,21 +26,18 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class FolderService {
-
     public static final int MAX_FOLDERS_PER_USER = 50;
 
     private final FolderRepository repository;
     private final FolderMapper mapper;
     private final FolderPolicy policy;
     private final NoteFolderPort noteFolderPort;
-    private final ResourceLock resourceLock;
     private final Clock clock;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
+    @ResourceLocked(type = ResourceLockType.FOLDER, key = "#userId")
     public FolderResponse create(Long userId, CreateFolderRequest request) {
         FolderName folderName = new FolderName(request.name());
-
-        resourceLock.lock(ResourceLockType.FOLDER, userId);
 
         if (repository.countByUserId(userId) >= MAX_FOLDERS_PER_USER) {
             throw new FolderLimitExceededException(MAX_FOLDERS_PER_USER);
@@ -56,6 +53,7 @@ public class FolderService {
     }
 
     @Transactional
+    @ResourceLocked(type = ResourceLockType.FOLDER, key = "#userId")
     public FolderResponse rename(Long id, Long userId, RenameFolderRequest request) {
         FolderName name = new FolderName(request.name());
 

@@ -1,12 +1,11 @@
 package kz.amixady.boarbin.note.service;
 
-import kz.amixady.boarbin.common.lock.ResourceLock;
 import kz.amixady.boarbin.common.lock.ResourceLockType;
+import kz.amixady.boarbin.common.lock.anatation.ResourceLocked;
 import kz.amixady.boarbin.folder.port.FolderOwnershipPort;
 import kz.amixady.boarbin.note.domain.Note;
 import kz.amixady.boarbin.note.domain.exception.NoteLimitExceededException;
 import kz.amixady.boarbin.note.domain.exception.NoteNotFoundException;
-import kz.amixady.boarbin.slug.api.SlugAllocator;
 import kz.amixady.boarbin.note.mapper.NoteMapper;
 import kz.amixady.boarbin.note.repository.NoteRepository;
 import kz.amixady.boarbin.note.web.dto.AssignNoteFolderRequest;
@@ -14,17 +13,19 @@ import kz.amixady.boarbin.note.web.dto.CreateNoteRequest;
 import kz.amixady.boarbin.note.web.dto.NoteResponse;
 import kz.amixady.boarbin.note.web.dto.UpdateNoteRequest;
 import kz.amixady.boarbin.security.AuthenticatedUser;
+import kz.amixady.boarbin.slug.api.SlugAllocator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
 public class NoteService {
+
     public static final int MAX_NOTES_PER_USER = 1000;
 
     private final NoteRepository repository;
@@ -32,7 +33,6 @@ public class NoteService {
     private final NotePolicy policy;
     private final SlugAllocator slugAllocator;
     private final FolderOwnershipPort folderOwnershipPort;
-    private final ResourceLock resourceLock;
     private final Clock clock;
 
     @Transactional
@@ -59,16 +59,14 @@ public class NoteService {
         return mapper.toResponse(repository.save(note));
     }
 
-    @Transactional
-    public NoteResponse create(CreateNoteRequest request, Long authorId) {
-        Objects.requireNonNull(authorId, "Author ID must not be null");
-
-        resourceLock.lock(ResourceLockType.NOTE, authorId);
-        assertNoteLimitNotExceeded(authorId);
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    @ResourceLocked(type = ResourceLockType.NOTE, key = "#userId")
+    public NoteResponse create(CreateNoteRequest request, Long userId) {
+        assertNoteLimitNotExceeded(userId);
 
         folderOwnershipPort.assertFolderOwnedByUser(
                 request.folderId(),
-                authorId
+                userId
         );
 
         String slug = slugAllocator.allocate();
@@ -76,7 +74,7 @@ public class NoteService {
 
         Note note = Note.createAuthored(
                 slug,
-                authorId,
+                userId,
                 request.title(),
                 request.content(),
                 request.syntax(),
@@ -103,50 +101,74 @@ public class NoteService {
     }
 
     @Transactional
-    public NoteResponse update(String slug, Long authorId, UpdateNoteRequest request) {
+    public NoteResponse update(
+            String slug,
+            Long userId,
+            UpdateNoteRequest request
+    ) {
         Instant now = clock.instant();
         Note note = findBySlug(slug);
-        policy.assertCanEdit(note, authorId, now);
-        note.update(request.title(), request.content(), request.syntax(), request.tags(), now);
+
+        policy.assertCanEdit(note, userId, now);
+
+        note.update(
+                request.title(),
+                request.content(),
+                request.syntax(),
+                request.tags(),
+                now
+        );
+
         return mapper.toResponse(note);
     }
 
     @Transactional
-    public void archive(String slug, Long authorId) {
+    public void archive(String slug, Long userId) {
         Instant now = clock.instant();
         Note note = findBySlug(slug);
-        policy.assertCanArchive(note, authorId, now);
+
+        policy.assertCanArchive(note, userId, now);
+
         note.archive(now);
     }
 
     @Transactional
-    public void unarchive(String slug, Long authorId) {
+    public void unarchive(String slug, Long userId) {
         Note note = findBySlug(slug);
-        policy.assertCanUnarchive(note, authorId);
+
+        policy.assertCanUnarchive(note, userId);
+
         note.unarchive(clock.instant());
     }
 
     @Transactional
     public void delete(String slug, AuthenticatedUser user) {
         Note note = findBySlug(slug);
+
         policy.assertCanDelete(note, user);
+
         repository.delete(note);
     }
 
     @Transactional
-    public NoteResponse assignFolder(String slug, Long authorId, AssignNoteFolderRequest request) {
+    public NoteResponse assignFolder(
+            String slug,
+            Long userId,
+            AssignNoteFolderRequest request
+    ) {
         Instant now = clock.instant();
         Note note = findBySlug(slug);
         Long folderId = request.folderId();
 
-        policy.assertCanEdit(note, authorId, now);
-        folderOwnershipPort.assertFolderOwnedByUser(folderId, authorId);
+        policy.assertCanEdit(note, userId, now);
+        folderOwnershipPort.assertFolderOwnedByUser(folderId, userId);
 
         if (folderId != null) {
             note.assignFolder(folderId, now);
         } else {
             note.removeFromFolder(now);
         }
+
         return mapper.toResponse(note);
     }
 
@@ -155,8 +177,8 @@ public class NoteService {
                 .orElseThrow(() -> new NoteNotFoundException(slug));
     }
 
-    private void assertNoteLimitNotExceeded(Long authorId) {
-        if (repository.countByAuthorId(authorId) >= MAX_NOTES_PER_USER) {
+    private void assertNoteLimitNotExceeded(Long userId) {
+        if (repository.countByUserId(userId) >= MAX_NOTES_PER_USER) {
             throw new NoteLimitExceededException(MAX_NOTES_PER_USER);
         }
     }

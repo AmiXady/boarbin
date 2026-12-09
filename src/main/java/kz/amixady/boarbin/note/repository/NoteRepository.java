@@ -12,7 +12,7 @@ import java.util.Optional;
 public interface NoteRepository extends JpaRepository<Note, Long> {
     Optional<Note> findBySlug(String slug);
 
-    long countByAuthorId(Long authorId);
+    long countByUserId(Long userId);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE Note n SET n.folderId = null WHERE n.folderId = :folderId")
