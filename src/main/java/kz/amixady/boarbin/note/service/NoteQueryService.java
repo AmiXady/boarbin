@@ -24,10 +24,10 @@ public class NoteQueryService {
     private final NoteMapper mapper;
     private final NoteQueryRepository queryRepository;
 
-    public CursorResponse<MyNoteItemResponse> getMyNotes(Long authorId, MyNotesFilter filter) {
+    public CursorResponse<MyNoteItemResponse> getMyNotes(Long userId, MyNotesFilter filter) {
         Instant now = clock.instant();
         int limit = filter.limit();
-        List<NoteRow> rows = queryRepository.findMyNotes(authorId, filter, now);
+        List<NoteRow> rows = queryRepository.findMyNotes(userId, filter, now);
 
         boolean hasNext = rows.size() > limit;
         List<NoteRow> pageRows = hasNext ? rows.subList(0, limit) : rows;
