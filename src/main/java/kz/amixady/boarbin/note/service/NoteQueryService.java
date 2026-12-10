@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 
 @Service
@@ -24,13 +25,14 @@ public class NoteQueryService {
     private final NoteQueryRepository queryRepository;
 
     public CursorResponse<MyNoteItemResponse> getMyNotes(Long authorId, MyNotesFilter filter) {
+        Instant now = clock.instant();
         int limit = filter.limit();
-        List<NoteRow> rows = queryRepository.findMyNotes(authorId, filter, clock.instant());
+        List<NoteRow> rows = queryRepository.findMyNotes(authorId, filter, now);
 
         boolean hasNext = rows.size() > limit;
         List<NoteRow> pageRows = hasNext ? rows.subList(0, limit) : rows;
         NoteCursor nextCursor = resolveNextCursor(pageRows, hasNext);
-        List<MyNoteItemResponse> items = mapper.toMyItemResponses(pageRows, clock.instant());
+        List<MyNoteItemResponse> items = mapper.toMyItemResponses(pageRows, now);
 
         return CursorResponse.of(items, nextCursor, hasNext);
     }

@@ -6,6 +6,7 @@ import kz.amixady.boarbin.folder.port.FolderOwnershipPort;
 import kz.amixady.boarbin.note.domain.Note;
 import kz.amixady.boarbin.note.domain.exception.NoteLimitExceededException;
 import kz.amixady.boarbin.note.domain.exception.NoteNotFoundException;
+import kz.amixady.boarbin.note.domain.exception.PinnedNoteLimitExceededException;
 import kz.amixady.boarbin.note.mapper.NoteMapper;
 import kz.amixady.boarbin.note.repository.NoteRepository;
 import kz.amixady.boarbin.note.web.dto.AssignNoteFolderRequest;
@@ -154,13 +155,17 @@ public class NoteService {
     @Transactional
     public void pin(String slug, Long userId) {
         Note note = findBySlug(slug);
-
         Instant now = clock.instant();
 
         policy.assertCanPin(note, userId, now);
-        if(repository.countByUserIdAndPinnedAtIsNotNull(userId) > MAX_NOTES_PER_USER){
-
+        if(note.isPinned()){
+            return;
         }
+
+        if(repository.countByUserIdAndPinnedAtIsNotNull(userId) > MAX_NOTES_PER_USER){
+            throw new PinnedNoteLimitExceededException(MAX_PINNED_NOTES_PER_USER);
+        }
+
         note.pin(now);
     }
 

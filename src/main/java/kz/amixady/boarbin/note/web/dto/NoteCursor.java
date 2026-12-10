@@ -16,8 +16,8 @@ public record NoteCursor(
     @Override
     public String encode() {
         String raw = (pinnedAt != null ? pinnedAt : "null")
-                + ":" + createdAt
-                + ":" + id;
+                + "|" + createdAt
+                + "|" + id;
 
         return Base64.getUrlEncoder()
                 .withoutPadding()

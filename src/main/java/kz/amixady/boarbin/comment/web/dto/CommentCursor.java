@@ -25,15 +25,22 @@ public record CommentCursor(
     public static CommentCursor decode(String cursor) {
         try {
             byte[] decoded = Base64.getUrlDecoder().decode(cursor);
-            String[] parts = new String(decoded, StandardCharsets.UTF_8).split(DELIMITER, 2);
+            String raw = new String(decoded, StandardCharsets.UTF_8);
+
+            String[] parts = raw.split("\\|", -1);
+
             if (parts.length != 2) {
-                throw new IllegalArgumentException("Invalid comment cursor format");
+                throw new IllegalArgumentException(
+                        "Invalid comment cursor format"
+                );
             }
-            Instant createdAt = Instant.ofEpochMilli(Long.parseLong(parts[0]));
+
+            Instant createdAt = Instant.parse(parts[0]);
             Long id = Long.parseLong(parts[1]);
+
             return new CommentCursor(createdAt, id);
         } catch (RuntimeException ex) {
-            throw new IllegalArgumentException("Invalid comment cursor value: " + cursor, ex);
+            throw new IllegalArgumentException("Invalid comment cursor", ex);
         }
     }
 }

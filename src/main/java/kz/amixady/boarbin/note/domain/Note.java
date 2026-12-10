@@ -213,6 +213,7 @@ public class Note {
         if (!isArchived()) {
             this.archivedAt = now;
             this.updatedAt = now;
+            unpin();
         }
     }
 
