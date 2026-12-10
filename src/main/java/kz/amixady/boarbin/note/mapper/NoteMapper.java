@@ -1,12 +1,14 @@
 package kz.amixady.boarbin.note.mapper;
 
 import kz.amixady.boarbin.note.domain.Note;
+import kz.amixady.boarbin.note.domain.NoteStatusResolver;
 import kz.amixady.boarbin.note.domain.NoteTag;
 import kz.amixady.boarbin.note.repository.NoteRow;
 import kz.amixady.boarbin.note.web.dto.MyNoteItemResponse;
 import kz.amixady.boarbin.note.web.dto.NoteResponse;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -36,7 +38,7 @@ public class NoteMapper {
         );
     }
 
-    public MyNoteItemResponse toMyItemResponse(NoteRow row) {
+    public MyNoteItemResponse toMyItemResponse(NoteRow row, Instant now) {
         if (row == null) {
             return null;
         }
@@ -47,17 +49,30 @@ public class NoteMapper {
                 row.syntax(),
                 row.folderId(),
                 row.tags(),
+                NoteStatusResolver.resolve(
+                        row.archivedAt(),
+                        row.expiresAt(),
+                        row.viewsLeft(),
+                        now
+                ),
                 row.viewsLeft(),
                 row.expiresAt(),
+                row.archivedAt(),
+                row.pinnedAt(),
                 row.createdAt()
         );
     }
 
-    public List<MyNoteItemResponse> toMyItemResponses(List<NoteRow> rows) {
+    public List<MyNoteItemResponse> toMyItemResponses(
+            List<NoteRow> rows,
+            Instant now
+    ) {
         if (rows == null || rows.isEmpty()) {
             return List.of();
         }
 
-        return rows.stream().map(this::toMyItemResponse).toList();
+        return rows.stream()
+                .map(row -> toMyItemResponse(row, now))
+                .toList();
     }
 }

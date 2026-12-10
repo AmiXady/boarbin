@@ -14,6 +14,8 @@ public interface NoteRepository extends JpaRepository<Note, Long> {
 
     long countByUserId(Long userId);
 
+    long countByUserIdAndPinnedAtIsNotNull(Long userId);
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE Note n SET n.folderId = null WHERE n.folderId = :folderId")
     int clearFolderId(@Param("folderId") Long folderId);

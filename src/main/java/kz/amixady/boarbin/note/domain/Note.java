@@ -64,6 +64,9 @@ public class Note {
     @Column(name = "archived_at")
     private Instant archivedAt;
 
+    @Column(name = "pinned_at")
+    private Instant pinnedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -88,6 +91,7 @@ public class Note {
         this.tags = new HashSet<>(tags);
         this.viewsLeft = viewsLeft;
         this.expiresAt = expiresAt;
+        this.pinnedAt = null;
         this.createdAt = createdAt;
     }
 
@@ -182,6 +186,10 @@ public class Note {
         return Set.copyOf(tags);
     }
 
+    public boolean isPinned() {
+        return this.pinnedAt != null;
+    }
+
     // -- COMMANDS --
 
     public void update(
@@ -223,6 +231,16 @@ public class Note {
     public void removeFromFolder(Instant now) {
         this.folderId = null;
         this.updatedAt = now;
+    }
+
+    public void pin(Instant now) {
+        if (!isPinned()) {
+            this.pinnedAt = Objects.requireNonNull(now);
+        }
+    }
+
+    public void unpin() {
+        this.pinnedAt = null;
     }
 
     // -- HELPERS --

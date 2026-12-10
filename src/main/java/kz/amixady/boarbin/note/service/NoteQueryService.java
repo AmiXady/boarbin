@@ -23,23 +23,32 @@ public class NoteQueryService {
     private final NoteMapper mapper;
     private final NoteQueryRepository queryRepository;
 
-    public CursorResponse<MyNoteItemResponse> getMyActiveNotes(Long authorId, MyNotesFilter filter) {
+    public CursorResponse<MyNoteItemResponse> getMyNotes(Long authorId, MyNotesFilter filter) {
         int limit = filter.limit();
-        List<NoteRow> rows = queryRepository.findMyActiveNotes(authorId, filter, clock.instant());
+        List<NoteRow> rows = queryRepository.findMyNotes(authorId, filter, clock.instant());
 
         boolean hasNext = rows.size() > limit;
         List<NoteRow> pageRows = hasNext ? rows.subList(0, limit) : rows;
-        String nextCursor = resolveNextCursor(pageRows, hasNext);
-        List<MyNoteItemResponse> items = mapper.toMyItemResponses(pageRows);
+        NoteCursor nextCursor = resolveNextCursor(pageRows, hasNext);
+        List<MyNoteItemResponse> items = mapper.toMyItemResponses(pageRows, clock.instant());
 
-        return new CursorResponse<>(items, nextCursor, hasNext);
+        return CursorResponse.of(items, nextCursor, hasNext);
     }
 
-    private static String resolveNextCursor(List<NoteRow> pageRows, boolean hasNext) {
+    private static NoteCursor resolveNextCursor(
+            List<NoteRow> pageRows,
+            boolean hasNext
+    ) {
         if (!hasNext || pageRows.isEmpty()) {
             return null;
         }
+
         NoteRow last = pageRows.getLast();
-        return NoteCursor.encode(last.createdAt(), last.id());
+
+        return new NoteCursor(
+                last.pinnedAt(),
+                last.createdAt(),
+                last.id()
+        );
     }
 }

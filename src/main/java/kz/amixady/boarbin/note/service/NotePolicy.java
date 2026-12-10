@@ -53,6 +53,18 @@ public class NotePolicy {
         }
     }
 
+    public void assertCanPin(Note note, Long userId, Instant now) {
+        assertOwner(note, userId);
+
+        if (!note.isPinned()) {
+            assertAvailable(note, now);
+        }
+    }
+
+    public void assertCanUnpin(Note note, Long userId){
+        assertOwner(note, userId);
+    }
+
     private void assertOwner(Note note, Long authorId) {
         if (!note.isOwnedBy(authorId)) {
             throw NoteAccessDeniedException.forNote(note.getSlug());

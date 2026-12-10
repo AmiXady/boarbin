@@ -1,6 +1,7 @@
 package kz.amixady.boarbin.note.web.dto;
 
 import jakarta.validation.constraints.*;
+import kz.amixady.boarbin.note.domain.NoteStatus;
 
 import java.util.List;
 
@@ -19,6 +20,7 @@ public record MyNotesFilter(
         List<@NotBlank(message = "Tag must not be blank") String> tags,
 
         String cursor,
+        NoteStatus status,
 
         @Min(value = 1, message = "Limit must be at least 1")
         @Max(value = 100, message = "Limit must not exceed 100")

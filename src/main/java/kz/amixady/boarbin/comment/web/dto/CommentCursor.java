@@ -1,15 +1,22 @@
 package kz.amixady.boarbin.comment.web.dto;
 
+import kz.amixady.boarbin.common.pagination.Cursor;
+
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
 
-public record CommentCursor(Instant createdAt, Long id) {
+public record CommentCursor(
+        Instant createdAt,
+        Long id
+) implements Cursor {
 
     private static final String DELIMITER = ":";
 
-    public static String encode(Instant createdAt, Long id) {
-        String raw = createdAt.toEpochMilli() + DELIMITER + id;
+    @Override
+    public String encode() {
+        String raw = createdAt + "|" + id;
+
         return Base64.getUrlEncoder()
                 .withoutPadding()
                 .encodeToString(raw.getBytes(StandardCharsets.UTF_8));

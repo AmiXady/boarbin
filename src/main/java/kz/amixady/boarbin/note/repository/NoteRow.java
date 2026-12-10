@@ -12,6 +12,8 @@ public record NoteRow(
         Set<String> tags,
         Integer viewsLeft,
         Instant expiresAt,
+        Instant archivedAt,
+        Instant pinnedAt,
         Instant createdAt
 ) {
 }

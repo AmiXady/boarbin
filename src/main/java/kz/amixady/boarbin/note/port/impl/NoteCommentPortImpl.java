@@ -32,6 +32,6 @@ public class NoteCommentPortImpl implements NoteCommentPort {
     public NoteRef getNoteForCommentDeletion(String slug) {
         Note note = repository.findBySlug(slug)
                 .orElseThrow(()->new NoteNotFoundException(slug));
-        return new NoteRef(note.getId(), note.getAuthorId());
+        return new NoteRef(note.getId(), note.getUserId());
     }
 }

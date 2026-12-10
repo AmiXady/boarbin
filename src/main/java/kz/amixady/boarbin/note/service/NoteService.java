@@ -27,6 +27,7 @@ import java.time.Instant;
 public class NoteService {
 
     public static final int MAX_NOTES_PER_USER = 1000;
+    public static final int MAX_PINNED_NOTES_PER_USER = 5;
 
     private final NoteRepository repository;
     private final NoteMapper mapper;
@@ -148,6 +149,26 @@ public class NoteService {
         policy.assertCanDelete(note, user);
 
         repository.delete(note);
+    }
+
+    @Transactional
+    public void pin(String slug, Long userId) {
+        Note note = findBySlug(slug);
+
+        Instant now = clock.instant();
+
+        policy.assertCanPin(note, userId, now);
+        if(repository.countByUserIdAndPinnedAtIsNotNull(userId) > MAX_NOTES_PER_USER){
+
+        }
+        note.pin(now);
+    }
+
+    @Transactional
+    public void unpin(String slug, Long userId) {
+        Note note = findBySlug(slug);
+        policy.assertCanUnpin(note, userId);
+        note.unpin();
     }
 
     @Transactional

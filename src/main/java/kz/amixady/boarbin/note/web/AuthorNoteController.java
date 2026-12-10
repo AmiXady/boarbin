@@ -25,7 +25,7 @@ public class AuthorNoteController {
             @Valid MyNotesFilter filter,
             @CurrentUser AuthenticatedUser user
     ) {
-        return noteQueryService.getMyActiveNotes(user.id(), filter);
+        return noteQueryService.getMyNotes(user.id(), filter);
     }
 
     @PutMapping("/{slug}")
@@ -62,6 +62,24 @@ public class AuthorNoteController {
             @CurrentUser AuthenticatedUser user
     ) {
         noteService.delete(slug, user);
+    }
+
+    @PutMapping("/{slug}/pin")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void pin(
+            @PathVariable String slug,
+            @CurrentUser AuthenticatedUser user
+    ) {
+        noteService.pin(slug, user.id());
+    }
+
+    @DeleteMapping("/{slug}/pin")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unpin(
+            @PathVariable String slug,
+            @CurrentUser AuthenticatedUser user
+    ) {
+        noteService.unpin(slug, user.id());
     }
 
     @PatchMapping("/{slug}/folder")

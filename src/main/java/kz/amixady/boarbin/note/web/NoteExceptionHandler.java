@@ -1,10 +1,7 @@
 package kz.amixady.boarbin.note.web;
 
 import kz.amixady.boarbin.folder.domain.exception.InvalidFolderException;
-import kz.amixady.boarbin.note.domain.exception.InvalidNoteException;
-import kz.amixady.boarbin.note.domain.exception.NoteAccessDeniedException;
-import kz.amixady.boarbin.note.domain.exception.NoteLimitExceededException;
-import kz.amixady.boarbin.note.domain.exception.NoteNotFoundException;
+import kz.amixady.boarbin.note.domain.exception.*;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
@@ -53,6 +50,20 @@ public class NoteExceptionHandler {
         );
 
         problem.setTitle("Note limit exceeded");
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+    }
+
+    @ExceptionHandler(PinnedNoteLimitExceededException.class)
+    public ResponseEntity<ProblemDetail> handlePinnedNoteLimitExceeded(
+            PinnedNoteLimitExceededException ex
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.CONFLICT,
+                ex.getMessage()
+        );
+
+        problem.setTitle("Pinned note limit exceeded");
 
         return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
     }

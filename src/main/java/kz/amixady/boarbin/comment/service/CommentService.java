@@ -60,20 +60,28 @@ public class CommentService {
         boolean hasNext = rows.size() > limit;
         List<CommentRow> pageRows = hasNext ? rows.subList(0, limit) : rows;
 
-        String nextCursor = resolveNextCursor(pageRows, hasNext);
         List<CommentResponse> items = pageRows.stream()
                 .map(CommentService::toResponse)
                 .toList();
 
-        return new CursorResponse<>(items, nextCursor, hasNext);
+        return CursorResponse.of(
+                items,
+                resolveNextCursor(pageRows, hasNext),
+                hasNext
+        );
     }
 
-    private String resolveNextCursor(List<CommentRow> pageRows, boolean hasNext) {
+    private static CommentCursor resolveNextCursor(
+            List<CommentRow> pageRows,
+            boolean hasNext
+    ) {
         if (!hasNext || pageRows.isEmpty()) {
             return null;
         }
+
         CommentRow last = pageRows.getLast();
-        return CommentCursor.encode(last.createdAt(), last.id());
+
+        return new CommentCursor(last.createdAt(), last.id());
     }
 
     private static CommentResponse toResponse(Comment comment) {
