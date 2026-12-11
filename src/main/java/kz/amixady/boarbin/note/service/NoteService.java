@@ -2,6 +2,7 @@ package kz.amixady.boarbin.note.service;
 
 import kz.amixady.boarbin.common.lock.ResourceLockType;
 import kz.amixady.boarbin.common.lock.anatation.ResourceLocked;
+import kz.amixady.boarbin.common.retry.anotation.TransactionalRetry;
 import kz.amixady.boarbin.folder.port.FolderOwnershipPort;
 import kz.amixady.boarbin.note.domain.Note;
 import kz.amixady.boarbin.note.domain.exception.NoteLimitExceededException;
@@ -152,19 +153,23 @@ public class NoteService {
         repository.delete(note);
     }
 
-    @Transactional
+
+    @TransactionalRetry
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public void pin(String slug, Long userId) {
         Note note = findBySlug(slug);
         Instant now = clock.instant();
 
         policy.assertCanPin(note, userId, now);
-        if(note.isPinned()){
+        if (note.isPinned()) {
             return;
         }
 
-        if(repository.countByUserIdAndPinnedAtIsNotNull(userId) > MAX_NOTES_PER_USER){
+        if (repository.countByUserIdAndPinnedAtIsNotNull(userId) >= MAX_PINNED_NOTES_PER_USER) {
             throw new PinnedNoteLimitExceededException(MAX_PINNED_NOTES_PER_USER);
         }
+
+
 
         note.pin(now);
     }

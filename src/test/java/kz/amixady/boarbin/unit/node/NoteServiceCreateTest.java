@@ -34,7 +34,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class NoteServiceCreateTest {
 
-    private static final Long AUTHOR_ID = 1L;
+    private static final Long USER_ID = 1L;
     private static final Long FOLDER_ID = 10L;
     private static final String SLUG = "abc123def456xyz7";
 
@@ -93,7 +93,7 @@ class NoteServiceCreateTest {
 
         Note saved = captor.getValue();
 
-        assertThat(saved.getAuthorId()).isNull();
+        assertThat(saved.getUserId()).isNull();
         assertThat(saved.getSlug()).isEqualTo(SLUG);
 
         verify(slugAllocator).allocate();
@@ -164,21 +164,21 @@ class NoteServiceCreateTest {
         verifyNoInteractions(repository);
     }
 
-    // ==================== AUTHORED ====================
+    // ==================== usered ====================
 
     @Test
-    void shouldCreateAuthoredNote() {
+    void shouldCreateuseredNote() {
         // Given
-        CreateNoteRequest request = authoredRequest();
+        CreateNoteRequest request = useredRequest();
 
-        when(repository.countByAuthorId(AUTHOR_ID))
+        when(repository.countByUserId(USER_ID))
                 .thenReturn(0L);
 
         mockSuccessfulCreation();
 
         // When
         NoteResponse response =
-                noteService.create(request, AUTHOR_ID);
+                noteService.create(request, USER_ID);
 
         // Then
         assertThat(response.slug()).isEqualTo(SLUG);
@@ -195,14 +195,14 @@ class NoteServiceCreateTest {
 
         verify(repository).save(captor.capture());
 
-        assertThat(captor.getValue().getAuthorId())
-                .isEqualTo(AUTHOR_ID);
+        assertThat(captor.getValue().getUserId())
+                .isEqualTo(USER_ID);
 
         verify(resourceLock)
-                .lock(ResourceLockType.NOTE, AUTHOR_ID);
+                .lock(ResourceLockType.NOTE, USER_ID);
 
         verify(folderOwnershipPort)
-                .assertFolderOwnedByUser(FOLDER_ID, AUTHOR_ID);
+                .assertFolderOwnedByUser(FOLDER_ID, USER_ID);
 
         verify(slugAllocator).allocate();
     }
@@ -210,14 +210,14 @@ class NoteServiceCreateTest {
     @Test
     void shouldCreateNoteWhenLimitIsNotReached() {
         // Given
-        when(repository.countByAuthorId(AUTHOR_ID))
+        when(repository.countByUserId(USER_ID))
                 .thenReturn(999L);
 
         mockSuccessfulCreation();
 
         // When
         NoteResponse response =
-                noteService.create(authoredRequest(), AUTHOR_ID);
+                noteService.create(useredRequest(), USER_ID);
 
         // Then
         assertThat(response.slug()).isEqualTo(SLUG);
@@ -228,18 +228,18 @@ class NoteServiceCreateTest {
     @Test
     void shouldRejectCreationWhenNoteLimitIsReached() {
         // Given
-        when(repository.countByAuthorId(AUTHOR_ID))
+        when(repository.countByUserId(USER_ID))
                 .thenReturn(1000L);
 
         // When & Then
         assertThatThrownBy(() ->
-                noteService.create(authoredRequest(), AUTHOR_ID))
+                noteService.create(useredRequest(), USER_ID))
                 .isInstanceOf(NoteLimitExceededException.class);
 
         verify(resourceLock)
-                .lock(ResourceLockType.NOTE, AUTHOR_ID);
+                .lock(ResourceLockType.NOTE, USER_ID);
 
-        verify(repository).countByAuthorId(AUTHOR_ID);
+        verify(repository).countByUserId(USER_ID);
 
         verify(repository, never()).save(any(Note.class));
         verifyNoInteractions(slugAllocator, folderOwnershipPort);
@@ -248,7 +248,7 @@ class NoteServiceCreateTest {
     @Test
     void shouldRejectCreationWhenAuthorIdIsNull() {
         assertThatThrownBy(() ->
-                noteService.create(authoredRequest(), null))
+                noteService.create(useredRequest(), null))
                 .isInstanceOf(NullPointerException.class);
 
         verifyNoInteractions(
@@ -262,16 +262,16 @@ class NoteServiceCreateTest {
     @Test
     void shouldRejectCreationWhenFolderOwnershipCheckFails() {
         // Given
-        when(repository.countByAuthorId(AUTHOR_ID))
+        when(repository.countByUserId(USER_ID))
                 .thenReturn(0L);
 
         doThrow(new SecurityException("Access denied"))
                 .when(folderOwnershipPort)
-                .assertFolderOwnedByUser(FOLDER_ID, AUTHOR_ID);
+                .assertFolderOwnedByUser(FOLDER_ID, USER_ID);
 
         // When & Then
         assertThatThrownBy(() ->
-                noteService.create(authoredRequest(), AUTHOR_ID))
+                noteService.create(useredRequest(), USER_ID))
                 .isInstanceOf(SecurityException.class);
 
         verify(repository, never()).save(any(Note.class));
@@ -279,9 +279,9 @@ class NoteServiceCreateTest {
     }
 
     @Test
-    void shouldRejectAuthoredCreationWhenSlugPoolIsExhausted() {
+    void shouldRejectuseredCreationWhenSlugPoolIsExhausted() {
         // Given
-        when(repository.countByAuthorId(AUTHOR_ID))
+        when(repository.countByUserId(USER_ID))
                 .thenReturn(0L);
 
         when(slugAllocator.allocate())
@@ -289,7 +289,7 @@ class NoteServiceCreateTest {
 
         // When & Then
         assertThatThrownBy(() ->
-                noteService.create(authoredRequest(), AUTHOR_ID))
+                noteService.create(useredRequest(), USER_ID))
                 .isInstanceOf(SlugPoolExhaustedException.class);
 
         verify(repository, never()).save(any(Note.class));
@@ -298,13 +298,13 @@ class NoteServiceCreateTest {
     @Test
     void shouldAcquireLockBeforeCheckingLimitAndAllocatingSlug() {
         // Given
-        when(repository.countByAuthorId(AUTHOR_ID))
+        when(repository.countByUserId(USER_ID))
                 .thenReturn(0L);
 
         mockSuccessfulCreation();
 
         // When
-        noteService.create(authoredRequest(), AUTHOR_ID);
+        noteService.create(useredRequest(), USER_ID);
 
         // Then
         InOrder inOrder = inOrder(
@@ -315,13 +315,13 @@ class NoteServiceCreateTest {
         );
 
         inOrder.verify(resourceLock)
-                .lock(ResourceLockType.NOTE, AUTHOR_ID);
+                .lock(ResourceLockType.NOTE, USER_ID);
 
         inOrder.verify(repository)
-                .countByAuthorId(AUTHOR_ID);
+                .countByUserId(USER_ID);
 
         inOrder.verify(folderOwnershipPort)
-                .assertFolderOwnedByUser(FOLDER_ID, AUTHOR_ID);
+                .assertFolderOwnedByUser(FOLDER_ID, USER_ID);
 
         inOrder.verify(slugAllocator)
                 .allocate();
@@ -353,9 +353,9 @@ class NoteServiceCreateTest {
         );
     }
 
-    private CreateNoteRequest authoredRequest() {
+    private CreateNoteRequest useredRequest() {
         return new CreateNoteRequest(
-                "Authored note",
+                "usered note",
                 "Hello Boarbin",
                 "java",
                 FOLDER_ID,

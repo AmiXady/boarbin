@@ -97,7 +97,7 @@ class NoteCreateIntegrationTest {
         Note note = noteRepository.findBySlug(SLUG)
                 .orElseThrow();
 
-        assertThat(note.getAuthorId()).isNull();
+        assertThat(note.getUserId()).isNull();
         assertThat(note.getContent()).isEqualTo("Hello Boarbin");
 
         Slug slug = slugRepository.findById(SLUG)
@@ -123,10 +123,10 @@ class NoteCreateIntegrationTest {
         Note note = noteRepository.findBySlug(response.slug())
                 .orElseThrow();
 
-        assertThat(note.getAuthorId()).isEqualTo(authorId);
+        assertThat(note.getUserId()).isEqualTo(authorId);
         assertThat(note.getSlug()).isEqualTo(SLUG);
 
-        assertThat(noteRepository.countByAuthorId(authorId))
+        assertThat(noteRepository.countByUserId(authorId))
                 .isEqualTo(1);
 
         Slug slug = slugRepository.findById(SLUG)
@@ -303,7 +303,7 @@ class NoteCreateIntegrationTest {
             assertThat(successful).isEqualTo(1);
             assertThat(rejected).isEqualTo(9);
 
-            assertThat(noteRepository.countByAuthorId(authorId))
+            assertThat(noteRepository.countByUserId(authorId))
                     .isEqualTo(1000);
 
             assertThat(slugRepository.countByUsedFalse())
